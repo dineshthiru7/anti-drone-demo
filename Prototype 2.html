@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xeriph C-UAS Single-Camera Sky-POC C2</title>
+    <style>
+        :root {
+            --bg-canvas: #020617;
+            --bg-panel: #0f172a;
+            --bg-card: #1e293b;
+            --border-color: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --color-vision: #38bdf8;
+            --color-math: #a855f7;
+            --color-threat: #ef4444;
+            --color-safe: #22c55e;
+            --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background-color: var(--bg-panel);
+            border-bottom: 2px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 65px;
+        }
+
+        .header-title h1 {
+            font-size: 14pt;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .header-title p {
+            font-size: 8pt;
+            color: var(--text-secondary);
+        }
+
+        .poc-badge {
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid var(--color-vision);
+            color: var(--color-vision);
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 8pt;
+            font-weight: bold;
+            font-family: var(--font-mono);
+        }
+
+        /* 3-Column Tactical Workspace Grid */
+        .workspace {
+            display: grid;
+            grid-template-columns: 360px 1fr 380px;
+            height: calc(100vh - 65px);
+            width: 100vw;
+        }
+
+        aside, main {
+            overflow-y: auto;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 12px;
+        }
+
+        aside.right-sidebar {
+            border-right: none;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .card {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 12px;
+        }
+
+        .card-header {
+            border-left: 3px solid var(--color-vision);
+            padding-left: 8px;
+            margin-bottom: 10px;
+            font-size: 9pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .card-header.math-theme { border-left-color: var(--color-math); }
+        .card-header.threat-theme { border-left-color: var(--color-threat); }
+        .card-header.safe-theme { border-left-color: var(--color-safe); }
+
+        /* Data Layout Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 8pt;
+        }
+
+        .data-table tr {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .data-table td {
+            padding: 5px 0;
+        }
+
+        .data-table td.lbl {
+            color: var(--text-secondary);
+        }
+
+        .data-table td.val {
+            text-align: right;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        /* Main Center Layout: Viewports Split */
+        main {
+            padding: 0;
+            gap: 0;
+            background-color: #040814;
+        }
+
+        .viewport-half {
+            height: 50%;
+            position: relative;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .viewport-half:last-child {
+            border-bottom: none;
+        }
+
+        .viewport-label {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(2, 6, 23, 0.85);
+            border: 1px solid var(--border-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 8pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            z-index: 5;
+            font-family: var(--font-mono);
+        }
+
+        .viewport-math-overlay {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 7.5pt;
+            font-family: var(--font-mono);
+            max-width: 260px;
+            pointer-events: none;
+        }
+
+        .canvas-container {
+            width: 100%;
+            flex-grow: 1;
+            position: relative;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Interactive Controls */
+        .btn {
+            width: 100%;
+            background: #1e293b;
+            border: 1px solid var(--border-color);
+            color: white;
+            padding: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 8.5pt;
+            text-transform: uppercase;
+            font-family: var(--font-mono);
+            transition: all 0.2s;
+        }
+
+        .btn:hover { background: #334155; }
+        .btn.alert-active {
+            background: #991b1b;
+            border-color: var(--color-threat);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--color-safe);
+            margin-right: 4px;
+        }
+
+        .status-indicator.syncing {
+            background-color: var(--color-vision);
+            animation: blink 1s infinite;
+        }
+
+        .terminal {
+            background: #020617;
+            border: 1px solid var(--border-color);
+            font-family: var(--font-mono);
+            font-size: 7.5pt;
+            padding: 6px;
+            height: 110px;
+            overflow-y: auto;
+            color: #38bdf8;
+            border-radius: 4px;
+        }
+
+        .term-line { margin-bottom: 2px; }
+        .term-line.db { color: #a855f7; }
+        .term-line.alert { color: var(--color-threat); }
+
+        @keyframes blink {
+            50% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">
+            <h1>C-UAS Sky-Observation Estimation Engine</h1>
+            <p>Single Vertical Upward-Facing Camera Proof-of-Concept Baseline</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="poc-badge">SYSTEM STACK: Python / YOLOv11 / BoT-SORT</div>
+            <div class="poc-badge" style="border-color: var(--color-math); color: var(--color-math);">Calibration Matrix: Locked</div>
+        </div>
+    </header>
+
+    <div class="workspace">
+
+        <aside class="left-sidebar">
+            
+            <div class="card">
+                <div class="card-header">
+                    <span>1. Camera Hardware Optics Profile</span>
+                    <span style="color: var(--color-vision);">[Upward Lens]</span>
+                </div>
+                <table class="data-table">
+                    <tr><td class="lbl">Mounting Orientation</td><td class="val">Facing Directly to Sky (90° Vertical)</td></tr>
+                    <tr><td class="lbl">Sensor Matrix Bounds</td><td class="val">8MP (3840 × 2160 Pixels)</td></tr>
+                    <tr><td class="lbl">Effective Frame Rate</td><td class="val">30 FPS Standard</td></tr>
+                    <tr><td class="lbl">Lens Focal Length ($f$)</td><td class="val">8.0 mm</td></tr>
+                    <tr><td class="lbl">Shutter Architecture</td><td class="val">Global Shutter Mode</td></tr>
+                </table>
+            </div>
+
+            <div class="card">
+                <div class="card-header math-theme">
+                    <span>5A. Speed Estimation Pipeline</span>
+                </div>
+                <table class="data-table">
+                    <tr><td class="lbl">Consecutive Keyframes Used</td><td class="val">Frame $N$ to Frame $N-1$</td></tr>
+                    <tr><td class="lbl">Raw Pixel Displacement ($\Delta p$)</td><td class="val" id="pixelDisp">4.82 px</td></tr>
+                    <tr><td class="lbl">Calculated Metric Scaling</td><td class="val" id="meterScale">0.101 m/px</td></tr>
+                    <tr><td class="lbl">Target Delta Vector ($\Delta d$)</td><td class="val" id="metricDisp">0.487 meters</td></tr>
+                    <tr><td class="lbl">Temporal Step Interval ($\Delta t$)</td><td class="val">0.0333 sec (30 FPS)</td></tr>
+                    <tr><td class="lbl" style="color: var(--color-vision);">Computed Instant Velocity</td><td class="val" style="color: var(--color-vision);" id="calcSpeed">14.61 m/s</td></tr>
+                </table>
+            </div>
+
+            <div class="card">
+                <div class="card-header math-theme">
+                    <span>5B. Altitude Intrinsics Matrix</span>
+                </div>
+                <table class="data-table">
+                    <tr><td class="lbl">Assumed Airframe Model Width</td><td class="val">DJI Mavic 3 Core (0.35m)</td></tr>
+                    <tr><td class="lbl">Bounding Box Extents ($w \times h$)</td><td class="val" id="bboxSize">98 × 82 px</td></tr>
+                    <tr><td class="lbl">Target Dimension Applied ($W_{pixels}$)</td><td class="val">89.0 Average px</td></tr>
+                    <tr><td class="lbl">Camera Intrinsics Focal Ratio</td><td class="val">$Z = (W_{true} \times f_{pixels}) / W_{pixels}$</td></tr>
+                    <tr><td class="lbl" style="color: var(--color-math);">Estimated Altitude ($Z$)</td><td class="val" style="color: var(--color-math);" id="calcAlt">31.50 meters</td></tr>
+                </table>
+            </div>
+        </aside>
+
+        <main>
+            <div class="viewport-half">
+                <div class="viewport-label">6. Upward Sky-Observation Frame Feed (YOLOv11 Bounding Box)</div>
+                <div class="canvas-container">
+                    <canvas id="skyViewCanvas"></canvas>
+                </div>
+                <div class="viewport-math-overlay">
+                    <strong style="color: var(--color-vision);">Vision Overlay HUD Metrics:</strong><br>
+                    • Bounding Box Center: <span id="hudCenter">X: 420, Y: 310</span><br>
+                    • Detection Tracking Status: <span style="color: var(--color-safe);">Locked (ID: 7)</span><br>
+                    • Detection Confidence Score: 0.92
+                </div>
+            </div>
+
+            <div class="viewport-half">
+                <div class="viewport-label">5C. Real-Time Top-View Trajectory Grid Vector ($X, Y$ Plane Projection)</div>
+                <div class="canvas-container">
+                    <canvas id="trajectoryCanvas"></canvas>
+                </div>
+                <div class="viewport-math-overlay" style="border-color: var(--color-math);">
+                    <strong style="color: var(--color-math);">Spatial Transform Logic:</strong><br>
+                    Transforms camera frame coordinate offsets into metric positions based on the calculated altitude ceiling context.
+                </div>
+            </div>
+        </main>
+
+        <aside class="right-sidebar">
+            
+            <div class="card">
+                <div class="card-header threat-theme">
+                    <span>6. Unified Target Metrics Dashboard Output</span>
+                </div>
+                <table class="data-table" style="font-size: 9pt;">
+                    <tr><td class="lbl">Target Tracker Identifier</td><td class="val" style="color: #ffffff;">UAV-0001 (ID: 7)</td></tr>
+                    <tr><td class="lbl">Calculated Speed Vector</td><td class="val" style="color: var(--color-vision);" id="hudSpeed">42.0 km/h</td></tr>
+                    <tr><td class="lbl">Vertical Altitude Ceiling</td><td class="val" style="color: var(--color-math);" id="hudAlt">31.5 m</td></tr>
+                    <tr><td class="lbl">Computed Line-of-Sight Range</td><td class="val" id="hudRange">68.2 m</td></tr>
+                    <tr><td class="lbl">Heading Direction Profile</td><td class="val" style="color: #eab308;">North-East (42°)</td></tr>
+                    <tr><td class="lbl">Predicted Airspace Intent</td><td class="val text-secondary">Direct Restricted Surveillance Approach</td></tr>
+                </table>
+            </div>
+
+            <div class="card" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="card-header safe-theme">
+                        <span>7. Event Persistence &amp; Alert Engine</span>
+                    </div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                        <div style="font-size: 8pt; display: flex; justify-content: space-between; align-items: center;">
+                            <span>Database State Pipeline:</span>
+                            <span><span class="status-indicator" id="dbIndicator"></span>Postgres Log Commit Engine Active</span>
+                        </div>
+                        <div style="font-size: 8pt; display: flex; justify-content: space-between; align-items: center;">
+                            <span>Active System Notification Clocks:</span>
+                            <span style="color: var(--color-threat); font-weight: bold;">Audible Siren Armed</span>
+                        </div>
+                    </div>
+
+                    <button class="btn alert-active" id="alertTriggerBtn">Acknowledge Active Threat Alert Flag</button>
+                </div>
+
+                <div style="margin-top: 10px;">
+                    <div style="font-size: 7.5pt; font-weight: bold; text-transform: uppercase; margin-bottom: 4px; color: var(--text-secondary); font-family: var(--font-mono);">
+                        Step 7 Storage Pipeline Event Stream Logger
+                    </div>
+                    <div class="terminal" id="terminalLog">
+                        <div class="term-line">// System Initialized. Vertical Camera Matrix Locked to 30 FPS.</div>
+                        <div class="term-line db">[DB STORE] Target Track History Initialized for ID: 7.</div>
+                        <div class="term-line">// Frame Preprocessing Module initialized (CLAHE contrast enhancements loaded).</div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </div>
+
+    <script>
+        const skyCanvas = document.getElementById('skyViewCanvas');
+        const skyCtx = skyCanvas.getContext('2d');
+        const trajCanvas = document.getElementById('trajectoryCanvas');
+        const trajCtx = trajCanvas.getContext('2d');
+        const terminalLog = document.getElementById('terminalLog');
+        const dbIndicator = document.getElementById('dbIndicator');
+        const alertBtn = document.getElementById('alertTriggerBtn');
+
+        // Emulated Physics State
+        let targetX = 100;
+        let targetY = 150;
+        let targetVelocityX = 1.2;
+        let targetVelocityY = -0.8;
+        let flightHistory = [];
+        let simulationFrameCount = 0;
+
+        function resizeUIViewports() {
+            skyCanvas.width = skyCanvas.parentElement.clientWidth;
+            skyCanvas.height = skyCanvas.parentElement.clientHeight;
+            trajCanvas.width = trajCanvas.parentElement.clientWidth;
+            trajCanvas.height = trajCanvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeUIViewports);
+        resizeUIViewports();
+
+        function executePipelineTick() {
+            simulationFrameCount++;
+
+            // Update simulated coordinates inside camera viewport area bounds
+            targetX += targetVelocityX;
+            targetY += targetVelocityY;
+
+            // Boundary loop check to keep the visualization loop continuous
+            if (targetX > skyCanvas.width - 50 || targetX < 50) targetVelocityX *= -1;
+            if (targetY > skyCanvas.height - 50 || targetY < 50) targetVelocityY *= -1;
+
+            // Log telemetry historical traces
+            if (simulationFrameCount % 5 === 0) {
+                flightHistory.push({ x: targetX, y: targetY });
+                if (flightHistory.length > 40) flightHistory.shift();
+                
+                // Step 7 Parallel Database Operations Simulation
+                dbIndicator.className = "status-indicator syncing";
+                setTimeout(() => { dbIndicator.className = "status-indicator"; }, 200);
+                
+                if (simulationFrameCount % 60 === 0) {
+                    appendLogLine(`[DB STORE] Committed coordinate state vector row to timeseries table: X=${targetX.toFixed(1)}, Y=${targetY.toFixed(1)}`, "db");
+                }
+            }
+
+            // Realtime Physics/Mathematical Variable Mutations
+            const standardPixelDisplacement = (Math.sqrt(targetVelocityX**2 + targetVelocityY**2) + (Math.sin(simulationFrameCount/10) * 0.15)).toFixed(2);
+            const dynamicallyCalculatedAltitude = (31.50 + Math.sin(simulationFrameCount/20) * 0.4).toFixed(2);
+            const dynamicallyCalculatedSpeedMetric = (14.61 + Math.cos(simulationFrameCount/15) * 0.12).toFixed(2);
+            const calculatedScaleFactor = (0.101 + (dynamicallyCalculatedAltitude - 31.5) * 0.001).toFixed(3);
+
+            // Interface text update bindings
+            document.getElementById('pixelDisp').innerText = `${standardPixelDisplacement} px`;
+            document.getElementById('calcAlt').innerText = `${dynamicallyCalculatedAltitude} meters`;
+            document.getElementById('hudAlt').innerText = `${dynamicallyCalculatedAltitude} m`;
+            document.getElementById('calcSpeed').innerText = `${dynamicallyCalculatedSpeedMetric} m/s`;
+            document.getElementById('hudSpeed').innerText = `${(dynamicallyCalculatedSpeedMetric * 3.6).toFixed(1)} km/h`;
+            document.getElementById('meterScale').innerText = `${calculatedScaleFactor} m/px`;
+            document.getElementById('metricDisp').innerText = `${(standardPixelDisplacement * calculatedScaleFactor).toFixed(3)} meters`;
+            document.getElementById('hudCenter').innerText = `X: ${Math.round(targetX)}, Y: ${Math.round(targetY)}`;
+            document.getElementById('hudRange').innerText = `${(Math.sqrt(dynamicallyCalculatedAltitude**2 + 50**2)).toFixed(1)} m`;
+
+            // RENDERING UPWARD CAMERA VIEWPORT FRAME
+            skyCtx.clearRect(0, 0, skyCanvas.width, skyCanvas.height);
+            
+            // Draw background emulation atmospheric sky grid lines
+            skyCtx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+            skyCtx.lineWidth = 1;
+            for(let i=0; i<skyCanvas.width; i+=40) {
+                skyCtx.beginPath(); skyCtx.moveTo(i, 0); skyCtx.lineTo(i, skyCanvas.height); skyCtx.stroke();
+            }
+            for(let j=0; j<skyCanvas.height; j+=40) {
+                skyCtx.beginPath(); skyCtx.moveTo(0, j); skyCtx.lineTo(skyCanvas.width, j); skyCtx.stroke();
+            }
+
+            // Draw bounding box matching Step 3 & Step 6 visualizations rules
+            const boxW = 90 + Math.sin(simulationFrameCount/10)*4;
+            const boxH = 80 + Math.cos(simulationFrameCount/10)*3;
+            
+            skyCtx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+            skyCtx.lineWidth = 2;
+            skyCtx.strokeRect(targetX - boxW/2, targetY - boxH/2, boxW, boxH);
+
+            // Bounding Box Header label string data tags
+            skyCtx.fillStyle = '#ef4444';
+            skyCtx.font = 'bold 8pt monospace';
+            skyCtx.fillText(`drone 0.92`, targetX - boxW/2, targetY - boxH/2 - 5);
+
+            // Basic graphic target mock airframe layout lines inside box container
+            skyCtx.fillStyle = '#ffffff';
+            skyCtx.beginPath(); skyCtx.arc(targetX, targetY, 6, 0, 2*Math.PI); skyCtx.fill();
+            skyCtx.lineWidth = 2;
+            skyCtx.strokeStyle = '#ffffff';
+            skyCtx.beginPath(); skyCtx.moveTo(targetX - 15, targetY); skyCtx.lineTo(targetX + 15, targetY); skyCtx.stroke();
+            skyCtx.beginPath(); skyCtx.moveTo(targetX, targetY - 10); skyCtx.lineTo(targetX, targetY + 10); skyCtx.stroke();
+
+
+            // RENDERING PLANAR TRAJECTORY POSITION MAP CANVAS OVERVIEW (STEP 5C)
+            trajCtx.clearRect(0, 0, trajCanvas.width, trajCanvas.height);
+            
+            // Crosshair center reference base vectors alignment mapping
+            const centerX = trajCanvas.width / 2;
+            const centerY = trajCanvas.height / 2;
+            
+            trajCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            trajCtx.lineWidth = 1;
+            trajCtx.beginPath(); trajCtx.moveTo(centerX, 0); trajCtx.lineTo(centerX, trajCanvas.height); trajCtx.stroke();
+            trajCtx.beginPath(); trajCtx.moveTo(0, centerY); trajCtx.lineTo(trajCanvas.width, centerY); trajCtx.stroke();
+
+            // Concentric Metric range marker path arcs rings rings
+            trajCtx.strokeStyle = 'rgba(168, 85, 247, 0.15)';
+            for(let r = 40; r < Math.max(trajCanvas.width, trajCanvas.height); r += 40) {
+                trajCtx.beginPath(); trajCtx.arc(centerX, centerY, r, 0, 2*Math.PI); trajCtx.stroke();
+            }
+
+            // Map history points array into converted planar trajectory coordinates lines
+            if(flightHistory.length > 1) {
+                trajCtx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+                trajCtx.lineWidth = 2;
+                trajCtx.setLineDash([2, 3]);
+                trajCtx.beginPath();
+                
+                flightHistory.forEach((pt, index) => {
+                    // Translate screen coordinates to center base offset positions
+                    const planX = centerX + (pt.x - skyCanvas.width/2) * 0.7;
+                    const planY = centerY + (pt.y - skyCanvas.height/2) * 0.7;
+                    if(index === 0) trajCtx.moveTo(planX, planY);
+                    else trajCtx.lineTo(planX, planY);
+                });
+                trajCtx.stroke();
+                trajCtx.setLineDash([]);
+            }
+
+            // Draw current planar localized target marker pin point bubble context
+            if(flightHistory.length > 0) {
+                const currentLastPt = flightHistory[flightHistory.length - 1];
+                const currentPlanarX = centerX + (currentLastPt.x - skyCanvas.width/2) * 0.7;
+                const currentPlanarY = centerY + (currentLastPt.y - skyCanvas.height/2) * 0.7;
+
+                trajCtx.fillStyle = 'var(--color-math)';
+                trajCtx.beginPath(); trajCtx.arc(currentPlanarX, currentPlanarY, 5, 0, 2*Math.PI); trajCtx.fill();
+                
+                // Direction of movement vector indicator (Step 5C arrow tail)
+                trajCtx.strokeStyle = 'var(--color-math)';
+                trajCtx.lineWidth = 2;
+                trajCtx.beginPath();
+                trajCtx.moveTo(currentPlanarX, currentPlanarY);
+                trajCtx.lineTo(currentPlanarX + targetVelocityX*8, currentPlanarY + targetVelocityY*8);
+                trajCtx.stroke();
+            }
+
+            requestAnimationFrame(executePipelineTick);
+        }
+
+        function appendLogLine(textStr, customClass = "") {
+            const rowDiv = document.createElement('div');
+            const timeStampStr = new Date().toISOString().slice(14, 23);
+            rowDiv.className = `term-line ${customClass}`;
+            rowDiv.innerText = `[${timeStampStr}] ${textStr}`;
+            terminalLog.appendChild(rowDiv);
+            terminalLog.scrollTop = terminalLog.scrollHeight;
+        }
+
+        alertBtn.addEventListener('click', () => {
+            appendLogLine("[ALERT SYSTEM] Operator manually acknowledged high intent threat flag conditions.", "alert");
+            alertBtn.className = "btn";
+            alertBtn.innerText = "Alert Acknowledged // Safe Tracking Monitoring Mode";
+            alertBtn.style.borderColor = "var(--color-safe)";
+            alertBtn.style.color = "var(--color-safe)";
+        });
+
+        // Initialize simulation execution stack loop paths
+        executePipelineTick();
+    </script>
+</body>
+</html>

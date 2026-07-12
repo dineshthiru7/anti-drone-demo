@@ -1,0 +1,23 @@
+
+@media(max-width:1200px){
+ main{
+   grid-template-columns:1fr;
+ }
+ aside{
+   order:2;
+ }
+ #workspace{
+   order:1;
+ }
+ .analytics{
+   grid-template-columns:repeat(2,1fr);
+ }
+}
+@media(max-width:768px){
+ .analytics{
+   grid-template-columns:1fr;
+ }
+ .actionGrid{
+   grid-template-columns:1fr;
+ }
+}

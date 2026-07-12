@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xeriph Multi-Sensor Anti-Drone Command & Control Platform (C2)</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        /* --- GLOBAL ROOT VARIABLE DESIGN SYSTEMS --- */
+        :root {
+            --bg-main: #050816;
+            --bg-card: #0F172A;
+            --border-color: #233044;
+            --text-primary: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --text-muted: #64748B;
+
+            --accent-blue: #2EA3FF;
+            --accent-green: #22C55E;
+            --accent-orange: #F59E0B;
+            --accent-danger: #EF4444;
+            --accent-purple: #A855F7;
+
+            --glass-bg: rgba(15, 23, 42, 0.6);
+            --glass-border: rgba(35, 48, 68, 0.7);
+            --shadow-premium: 0 4px 30px rgba(0, 0, 0, 0.4);
+
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* --- LIGHT MODE OPTICAL TEMPLATE OVERRIDES --- */
+        [data-theme="light"] {
+            --bg-main: #F1F5F9;
+            --bg-card: #FFFFFF;
+            --border-color: #CBD5E1;
+            --text-primary: #0F172A;
+            --text-secondary: #475569;
+            --text-muted: #94A3B8;
+
+            --accent-blue: #0284C7;
+            --accent-green: #16A34A;
+            --accent-orange: #D97706;
+            --accent-danger: #DC2626;
+            --accent-purple: #7C3AED;
+
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(203, 213, 225, 0.8);
+            --shadow-premium: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        /* --- LAYOUT CONFIGURATIONS & RESET --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.3s elements;
+        }
+
+        /* --- MILITARY-GRADE HEADER NAVIGATION --- */
+        header {
+            background: var(--glass-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 24px;
+            height: 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(12px);
+            z-index: 1000;
+            box-shadow: var(--shadow-premium);
+        }
+
+        .header-left,
+        .header-right,
+        .header-center {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .brand-icon {
+            width: 34px;
+            height: 34px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            color: #FFF;
+            box-shadow: 0 0 15px rgba(46, 163, 255, 0.4);
+        }
+
+        .brand-meta h1 {
+            font-size: 12pt;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .brand-meta p {
+            font-size: 8pt;
+            font-family: var(--font-mono);
+            color: var(--accent-blue);
+        }
+
+        .mission-badge {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid var(--accent-orange);
+            color: var(--accent-orange);
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 8pt;
+            font-weight: 600;
+            font-family: var(--font-mono);
+        }
+
+        .system-clocks {
+            text-align: right;
+            font-family: var(--font-mono);
+            font-size: 9pt;
+        }
+
+        .system-clocks .time {
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .system-clocks .date {
+            font-size: 7.5pt;
+            color: var(--text-secondary);
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+
+        .status-pill.danger {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: var(--accent-danger);
+            color: var(--accent-danger);
+            animation: threat-pulse-glow 1.5s infinite alternate;
+        }
+
+        @keyframes threat-pulse-glow {
+            0% {
+                box-shadow: 0 0 4px rgba(239, 68, 68, 0.2);
+            }
+
+            100% {
+                box-shadow: 0 0 12px rgba(239, 68, 68, 0.6);
+            }
+        }
+
+        .interactive-icon-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            width: 34px;
+            height: 34px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10pt;
+            transition: all 0.2s;
+        }
+
+        .interactive-icon-btn:hover {
+            background: var(--border-color);
+            border-color: var(--accent-blue);
+        }
+
+        /* --- HIGH-DENSITY TOP TELEMETRY KPI ARRAY --- */
+        .kpi-row-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 12px;
+            padding: 12px 16px;
+            background: rgba(15, 23, 42, 0.3);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .kpi-card-widget {
+            grid-column: span 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card-widget::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 3px;
+            height: 100%;
+            background: var(--accent-blue);
+        }
+
+        .kpi-card-widget.danger::before {
+            background: var(--accent-danger);
+        }
+
+        .kpi-card-widget.warning::before {
+            background: var(--accent-orange);
+        }
+
+        .kpi-card-widget.success::before {
+            background: var(--accent-green);
+        }
+
+        .kpi-card-widget h3 {
+            font-size: 7.5pt;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+        }
+
+        .kpi-card-widget .value {
+            font-size: 14pt;
+            font-weight: 800;
+            font-family: var(--font-mono);
+            margin-top: 4px;
+            color: var(--text-primary);
+        }
+
+        /* --- THE CORE MAIN STRATEGIC INTERFACE WORKSPACE --- */
+        .c2-application-body {
+            display: grid;
+            grid-template-columns: 240px 380px 1fr 400px;
+            flex-grow: 1;
+            height: calc(100vh - 135px);
+            width: 100vw;
+        }
+
+        .workspace-pane {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+            background: var(--bg-main);
+        }
+
+        .workspace-pane:last-child {
+            border-right: none;
+        }
+
+        /* --- MODERN SIDEBAR NAVIGATION --- */
+        .sidebar-navigation-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 12px 8px;
+        }
+
+        .nav-item-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 9pt;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .nav-item-link:hover,
+        .nav-item-link.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border-left: 3px solid var(--accent-blue);
+        }
+
+        /* --- PREMIUM CARD FRAMEWORK CONTAINERS --- */
+        .panel-module-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: var(--shadow-premium);
+        }
+
+        .panel-module-header {
+            padding: 10px 14px;
+            background: rgba(35, 48, 68, 0.2);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-module-header h2 {
+            font-size: 8.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .panel-module-body {
+            padding: 12px;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        /* TELEMETRY RENDER SPECIFICATIONS */
+        .telemetry-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 8pt;
+        }
+
+        .telemetry-table tr {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .telemetry-table td {
+            padding: 5px 0;
+        }
+
+        .telemetry-table td.label-key {
+            color: var(--text-secondary);
+        }
+
+        .telemetry-table td.value-val {
+            text-align: right;
+            font-weight: bold;
+            color: var(--text-primary);
+        }
+
+        /* --- SYSTEM CAMERA RENDER ENGINE VIEWPORTS --- */
+        .camera-viewport-frame {
+            position: relative;
+            width: 100%;
+            height: 160px;
+            background: #000;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            margin-bottom: 8px;
+        }
+
+        .camera-feed-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .camera-hud-overlay {
+            position: absolute;
+            inset: 0;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            pointer-events: none;
+            font-family: var(--font-mono);
+            font-size: 7pt;
+        }
+
+        /* --- THE CENTER STAGE: LEAFLET GIS CANVAS LAYOUT --- */
+        .center-tactical-workspace {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            height: 100%;
+            overflow: hidden;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .gis-map-mount-point {
+            flex-grow: 1;
+            width: 100%;
+            position: relative;
+            background: #02040a;
+        }
+
+        /* --- ADVANCED PROGRESS DATA BARS (SENSOR FUSION ARRAY) --- */
+        .fusion-progress-wrapper {
+            margin-bottom: 8px;
+        }
+
+        .fusion-progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 7.5pt;
+            font-family: var(--font-mono);
+            margin-bottom: 3px;
+        }
+
+        .fusion-progress-track {
+            width: 100%;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .fusion-progress-fill {
+            height: 100%;
+            background: var(--accent-blue);
+            transition: width 0.4s ease-out;
+        }
+
+        /* --- OPERATIONAL DEFENSE DTIM LIFECYCLE BAR --- */
+        .dtim-pipeline-container {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            gap: 8px;
+        }
+
+        .dtim-step-node {
+            flex: 1;
+            text-align: center;
+            padding: 6px;
+            border-radius: 4px;
+            font-size: 8pt;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            border: 1px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.2);
+            color: var(--text-muted);
+        }
+
+        .dtim-step-node.active {
+            background: rgba(46, 163, 255, 0.15);
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            box-shadow: 0 0 10px rgba(46, 163, 255, 0.2);
+        }
+
+        .dtim-step-node.mitigate.active {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: var(--accent-danger);
+            color: var(--accent-danger);
+        }
+
+        /* --- RECONFIGURED CRITICAL ACTION CONSOLE --- */
+        .mitigation-button-matrix {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .console-trigger-btn {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 4px;
+            border-radius: 4px;
+            font-size: 7.5pt;
+            font-family: var(--font-mono);
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .console-trigger-btn:hover {
+            border-color: var(--accent-blue);
+            background: rgba(46, 163, 255, 0.05);
+        }
+
+        .console-trigger-btn.armed-state {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: var(--accent-danger);
+            color: var(--accent-danger);
+        }
+
+        .console-trigger-btn.armed-state:hover {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        /* --- CHRONOLOGICAL TIMELINE STREAM ARCHITECTURE --- */
+        .timeline-wrapper {
+            position: relative;
+            padding-left: 16px;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .timeline-event-card {
+            position: relative;
+            margin-bottom: 12px;
+            font-size: 8pt;
+        }
+
+        .timeline-event-card::before {
+            content: '';
+            position: absolute;
+            left: -20px;
+            top: 3px;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+            border: 2px solid var(--bg-card);
+        }
+
+        .timeline-event-card.crit::before {
+            background: var(--accent-danger);
+        }
+
+        .timeline-meta-clock {
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            font-size: 7pt;
+        }
+
+        /* --- TRANSACTIONAL LOG SYSTEM TERMINAL --- */
+        .system-runtime-terminal {
+            background: #02040a;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 7.5pt;
+            color: #22C55E;
+            padding: 10px;
+            height: 110px;
+            overflow-y: auto;
+            line-height: 1.4;
+        }
+
+        /* --- THE DISCRETE NOTIFICATION SLIDER SLATE --- */
+        .sliding-notification-center {
+            position: fixed;
+            top: 85px;
+            right: 20px;
+            width: 320px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast-notification-card {
+            background: var(--bg-card);
+            border: 1px solid var(--accent-danger);
+            border-left: 4px solid var(--accent-danger);
+            border-radius: 6px;
+            padding: 12px;
+            box-shadow: var(--shadow-premium);
+            pointer-events: auto;
+            animation: slide-toast-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slide-toast-in {
+            from {
+                transform: translateX(110%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* --- REPLAY PANEL OVERLAY FRAME --- */
+        .playback-integration-strip {
+            background: var(--bg-card);
+            border-top: 1px solid var(--border-color);
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .playback-slider-input {
+            flex-grow: 1;
+            accent-color: var(--accent-blue);
+            cursor: pointer;
+        }
+
+        /* --- DATA TABLES FORMATS --- */
+        .active-target-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8pt;
+            text-align: left;
+        }
+
+        .active-target-table th {
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .active-target-table td {
+            padding: 8px;
+            border-bottom: 1px solid var(--border-color);
+            font-family: var(--font-mono);
+        }
+
+        .active-target-table tr.threat-high {
+            background: rgba(239, 68, 68, 0.05);
+            color: var(--accent-danger);
+        }
+
+        /* CUSTOM CONFIG SLIDERS */
+        .config-slider-group {
+            margin-bottom: 10px;
+            font-size: 8pt;
+        }
+
+        .config-slider-group label {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+
+        .config-slider-group input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-blue);
+        }
+
+        /* ANCHORED CUSTOM LEAFLET CSS DIVICON RENDERS */
+        .leaflet-drone-marker {
+            background: transparent;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .drone-marker-pulse-core {
+            width: 14px;
+            height: 14px;
+            background: var(--accent-danger);
+            border-radius: 50%;
+            border: 2px solid #FFF;
+            box-shadow: 0 0 10px var(--accent-danger);
+            animation: marker-pulse-glow-alt 1s infinite alternate;
+        }
+
+        @keyframes marker-pulse-glow-alt {
+            from {
+                transform: scale(0.9);
+            }
+
+            to {
+                transform: scale(1.2);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sliding-notification-center" id="notificationCenterMount"></div>
+
+    <header>
+        <div class="header-left">
+            <div class="brand-icon">⚡</div>
+            <div class="brand-meta">
+                <h1>Xeriph Anti-Drone C2 Platform</h1>
+                <p>TACTICAL AIR OPS COMMAND CENTER // AREA-04</p>
+            </div>
+            <div class="mission-badge">OP: CHENNAI SHIELD</div>
+        </div>
+
+        <div class="header-center">
+            <div class="status-pill danger" id="globalThreatBadge">THREAT ASSESSMENT: LEVEL 4 CRITICAL</div>
+            <div class="status-pill"
+                style="background:rgba(46,163,255,0.1); border-color:var(--accent-blue); color:var(--accent-blue);">AI
+                LOGIC: ENGINE BOUND</div>
+        </div>
+
+        <div class="header-right">
+            <div class="system-clocks">
+                <div class="time" id="headerClockLive">18:17:02 UTC</div>
+                <div class="date" id="headerDateLive">12 JULY 2026</div>
+            </div>
+            <button class="interactive-icon-btn" onclick="toggleOpticalThemeFramework()"
+                title="Toggle Visual System Theme">🌓</button>
+            <button class="interactive-icon-btn" onclick="triggerSystemFullscreen()"
+                title="Toggle Fullscreen Arena">⛶</button>
+            <div class="status-pill"
+                style="font-family:var(--font-mono); font-size:8pt; background:rgba(255,255,255,0.05); border-color:var(--border-color); color:var(--text-primary);">
+                OPERATOR: ALFA-01
+            </div>
+        </div>
+    </header>
+
+    <div class="kpi-row-grid">
+        <div class="kpi-card-widget danger">
+            <h3 style="color:var(--accent-danger);">Detected UAVs</h3>
+            <div class="value" id="kpiDetected">5</div>
+        </div>
+        <div class="kpi-card-widget danger">
+            <h3 style="color:var(--accent-danger);">Tracked UAVs</h3>
+            <div class="value" id="kpiTracked">5</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>Connected Sensors</h3>
+            <div class="value">8 / 8</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>Fusion Accuracy</h3>
+            <div class="value" id="kpiFusion">97.4%</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>AI Confidence</h3>
+            <div class="value" id="kpiAiConf">98.2%</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>System Health</h3>
+            <div class="value">99.8%</div>
+        </div>
+        <div class="kpi-card-widget danger">
+            <h3>Threat Score</h3>
+            <div class="value" id="kpiThreatScore">91</div>
+        </div>
+        <div class="kpi-card-widget warning">
+            <h3>Avg Response Time</h3>
+            <div class="value">1.42s</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>Today's Missions</h3>
+            <div class="value">12</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>Neutralized Targets</h3>
+            <div class="value" id="kpiNeutralized">34</div>
+        </div>
+        <div class="kpi-card-widget success">
+            <h3>False Positives</h3>
+            <div class="value">2</div>
+        </div>
+        <div class="kpi-card-widget danger">
+            <h3>Current Alerts</h3>
+            <div class="value" id="kpiAlerts">3</div>
+        </div>
+    </div>
+
+    <div class="c2-application-body">
+
+        <div class="workspace-pane" style="width:240px;">
+            <div class="sidebar-navigation-menu">
+                <a href="#overview" class="nav-item-link active">📊 System Overview Baseline</a>
+                <a href="#sensors" class="nav-item-link">📡 Array Sensor Telemetry</a>
+                <a href="#map" class="nav-item-link">🗺️ Tactical Leaflet Map</a>
+                <a href="#ai" class="nav-item-link">🧠 AI Fusion Diagnostics</a>
+                <a href="#mitigation" class="nav-item-link">⚔️ Mitigation Matrix</a>
+                <a href="#analytics" class="nav-item-link">📈 Historical Analytics</a>
+                <a href="#settings" class="nav-item-link">⚙️ Operational Settings</a>
+            </div>
+
+            <div class="panel-module-container" style="margin-top:auto;">
+                <div class="panel-module-header">
+                    <h2>System Health Vitals</h2>
+                </div>
+                <div class="panel-module-body">
+                    <table class="telemetry-table">
+                        <tr>
+                            <td class="label-key">AI Engine Core</td>
+                            <td class="value-val" style="color:var(--accent-green);">ONLINE</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Postgres Database Cluster</td>
+                            <td class="value-val" style="color:var(--accent-green);">SYNCED</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Processor Core Load</td>
+                            <td class="value-val" id="healthCpu">24%</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">GPU Array Load</td>
+                            <td class="value-val" id="healthGpu">62%</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">System Memory Array</td>
+                            <td class="value-val">14.2 / 32 GB</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel-module-container"
+                style="background:rgba(245,158,11,0.05); border-color:var(--accent-orange);">
+                <div class="panel-module-body"
+                    style="display:flex; justify-content:space-between; align-items:center; padding:10px;">
+                    <span style="font-size:8.5pt; font-weight:700; color:var(--accent-orange);">SIMULATED LIVE SCENARIO
+                        DEMO</span>
+                    <input type="checkbox" id="demoSimulationModeToggle" checked
+                        style="width:34px; height:18px; cursor:pointer;"
+                        onchange="handleDemoSimulationStateSwitch(this)">
+                </div>
+            </div>
+        </div>
+
+        <div class="workspace-pane" style="width:380px;">
+
+            <div class="panel-module-container">
+                <div class="panel-module-header">
+                    <h2>RF SDR Spectrum Receiver Array</h2><span
+                        style="color:var(--accent-blue); font-size:7pt; font-family:var(--font-mono);">SDR-01</span>
+                </div>
+                <div class="panel-module-body">
+                    <table class="telemetry-table">
+                        <tr>
+                            <td class="label-key">Receiver Center Frequency</td>
+                            <td class="value-val" id="rfFreq">2.437 GHz</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Signal Quality Index (RSSI)</td>
+                            <td class="value-val" id="rfRssi">-48 dBm</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Decoded RF Airframe Protocol</td>
+                            <td class="value-val">DJI OcuSync 3</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Identified OEM Vendor</td>
+                            <td class="value-val">DJI Drone Systems</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Algorithmic Confidence Value</td>
+                            <td class="value-val" style="color:var(--accent-green);">98.4%</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel-module-container">
+                <div class="panel-module-header">
+                    <h2>3D Air Surveillance Radar Unit</h2><span
+                        style="color:var(--accent-blue); font-size:7pt; font-family:var(--font-mono);">RAD-2045</span>
+                </div>
+                <div class="panel-module-body">
+                    <table class="telemetry-table">
+                        <tr>
+                            <td class="label-key">Sensor Target Range Pointer</td>
+                            <td class="value-val" id="radRange">512 meters</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Azimuth Coordinates Offset</td>
+                            <td class="value-val" id="radAzimuth">134.5°</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">True Target Elevation Profile</td>
+                            <td class="value-val">18.3°</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Altitude Base Extents (Z)</td>
+                            <td class="value-val" id="radAlt">122 meters</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Surveillance Track Velocity</td>
+                            <td class="value-val" id="radSpeed">14.6 m/s</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Computed Target Micro-Doppler</td>
+                            <td class="value-val">6150 RPM</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel-module-container">
+                <div class="panel-module-header">
+                    <h2>Acoustic Microphone Array Base</h2><span
+                        style="color:var(--accent-blue); font-size:7pt; font-family:var(--font-mono);">AC-12</span>
+                </div>
+                <div class="panel-module-body">
+                    <table class="telemetry-table">
+                        <tr>
+                            <td class="label-key">Dominant Rotor Frequency Found</td>
+                            <td class="value-val">265 Hz Base</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Calculated Noise Threshold</td>
+                            <td class="value-val">67 dB SPL</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Acoustic Bearing Intercept Vector</td>
+                            <td class="value-val">136° Alpha</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Classification Extraction Match</td>
+                            <td class="value-val">Quadcopter Airframe</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel-module-container">
+                <div class="panel-module-header">
+                    <h2>Global Navigation GNSS &amp; Avionics IMU</h2>
+                </div>
+                <div class="panel-module-body">
+                    <table class="telemetry-table">
+                        <tr>
+                            <td class="label-key">Receiver Coordinates</td>
+                            <td class="value-val" style="font-size:7.5pt;">13.0825° N, 80.2723° E</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Satellite Constellation Locks</td>
+                            <td class="value-val">22 Nodes Locked</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Avionics Frame Intercept (P / R / Y)</td>
+                            <td class="value-val" id="imuPry">1.2° / -0.4° / 278°</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Transponder Identification ADS-B</td>
+                            <td class="value-val" style="color:var(--accent-danger);">FLIGHT_ID: UNKNOWN</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="workspace-pane center-tactical-workspace">
+
+            <div class="dtim-pipeline-container">
+                <div class="dtim-step-node active" id="dtimDetect">1. DETECT (SDR/RADAR)</div>
+                <div class="dtim-step-node active" id="dtimTrack">2. TRACK (FUSION LOCK)</div>
+                <div class="dtim-step-node active" id="dtimIdentify">3. IDENTIFY (EO/IR OPTICS)</div>
+                <div class="dtim-step-node" id="dtimMitigate">4. MITIGATE (COUNTERMEASURE)</div>
+            </div>
+
+            <div class="gis-map-mount-point" id="tacticalLeafletMapArena"></div>
+
+            <div class="playback-integration-strip">
+                <button class="interactive-icon-btn" style="font-size:8pt; width:60px;">⏸ PAUSE</button>
+                <input type="range" class="playback-slider-input" min="0" max="100" value="72">
+                <span style="font-family:var(--font-mono); font-size:8pt; color:var(--text-secondary);">MISSION REPLAY
+                    RECORDING BUFF: LIVE</span>
+            </div>
+        </div>
+
+        <div class="workspace-pane" style="width:400px;">
+
+            <div class="panel-module-container" style="margin-bottom:6px;">
+                <div class="panel-module-header">
+                    <h2>Electro-Optical Daylight Camera (EO)</h2><span
+                        style="color:var(--accent-blue); font-size:7pt;">EO-05_WIDE</span>
+                </div>
+                <div class="panel-module-body" style="padding-bottom:6px;">
+                    <div class="camera-viewport-frame">
+                        <canvas id="eoViewportStreamCanvas" class="camera-feed-canvas"></canvas>
+                        <div class="camera-hud-overlay">
+                            <div style="display:flex; justify-content:space-between; color:var(--accent-cyan);">
+                                <span>TRACKING LOCK: TARGET_001</span><span>ZOOM: 28X</span></div>
+                            <div
+                                style="text-align:center; color:var(--accent-danger); font-size:12pt; font-weight:300;">
+                                ✛</div>
+                            <div
+                                style="display:flex; justify-content:space-between; color:#FFF; background:rgba(0,0,0,0.4); padding:2px 4px; border-radius:2px;">
+                                <span>DIST: 512m</span><span id="eoHudConfidence">CONF: 98.7%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-module-container" style="margin-top:0; margin-bottom:6px;">
+                <div class="panel-module-header">
+                    <h2>FLIR Thermal Longwave Infrared (IR)</h2><span
+                        style="color:var(--accent-orange); font-size:7pt;">IR-03_CORE</span>
+                </div>
+                <div class="panel-module-body" style="padding-bottom:6px;">
+                    <div class="camera-viewport-frame" style="border-color:var(--accent-orange);">
+                        <canvas id="irViewportStreamCanvas" class="camera-feed-canvas"></canvas>
+                        <div class="camera-hud-overlay">
+                            <div style="color:var(--accent-orange);"><span>IR LOCK DETECT // EXTENSION LOCKED</span>
+                            </div>
+                            <div
+                                style="text-align:center; color:var(--accent-orange); font-size:12pt; font-weight:300;">
+                                ✛</div>
+                            <div
+                                style="display:flex; justify-content:space-between; color:var(--accent-orange); background:rgba(0,0,0,0.5); padding:2px 4px;">
+                                <span id="irHudTemp">HEAT SIG: 82°C</span><span>CONTRAST: MAX</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-module-container" style="margin-top:0; margin-bottom:6px;">
+                <div class="panel-module-header">
+                    <h2>Cross-Validation Sensor Fusion Weight Array</h2>
+                </div>
+                <div class="panel-module-body" style="padding-bottom:8px; padding-top:8px;">
+                    <div class="fusion-progress-wrapper">
+                        <div class="fusion-progress-meta"><span>Radar Unit Target Weight Matrix</span><span
+                                id="fuseRadar">96%</span></div>
+                        <div class="fusion-progress-track">
+                            <div class="fusion-progress-fill" id="barFuseRadar" style="width:96%;"></div>
+                        </div>
+                    </div>
+                    <div class="fusion-progress-wrapper">
+                        <div class="fusion-progress-meta"><span>RF Receiver Protocol Confidence</span><span
+                                id="fuseRf">98%</span></div>
+                        <div class="fusion-progress-track">
+                            <div class="fusion-progress-fill" id="barFuseRf" style="width:98%;"></div>
+                        </div>
+                    </div>
+                    <div class="fusion-progress-wrapper">
+                        <div class="fusion-progress-meta"><span>AI EO Optical YOLO Model Extraction</span><span
+                                id="fuseEo">99%</span></div>
+                        <div class="fusion-progress-track">
+                            <div class="fusion-progress-fill" id="barFuseEo" style="width:99%;"></div>
+                        </div>
+                    </div>
+                    <div class="fusion-progress-wrapper">
+                        <div class="fusion-progress-meta"><span>FLIR IR Heat Signature Alignment Match</span><span
+                                id="fuseIr">95%</span></div>
+                        <div class="fusion-progress-track">
+                            <div class="fusion-progress-fill" id="barFuseIr" style="width:95%;"></div>
+                        </div>
+                    </div>
+                    <div class="fusion-progress-wrapper">
+                        <div class="fusion-progress-meta"><span>Acoustic Micro-Doppler Pattern Match</span><span
+                                id="fuseAc">91%</span></div>
+                        <div class="fusion-progress-track">
+                            <div class="fusion-progress-fill" id="barFuseAc" style="width:91%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-module-container"
+                style="margin-top:0; margin-bottom:6px; background:rgba(239,68,68,0.02);">
+                <div class="panel-module-header" style="border-bottom-color:rgba(239,68,68,0.2);">
+                    <h2 style="color:var(--accent-danger);">Strategic Intercept Threat Diagnostics</h2>
+                </div>
+                <div class="panel-module-body" style="padding-top:6px; padding-bottom:6px;">
+                    <table class="telemetry-table">
+                        <tr>
+                            <td class="label-key">Estimated Flight Intent Map</td>
+                            <td class="value-val" style="color:var(--accent-danger);" id="threatIntent">Possible
+                                Surveillance Direct Approach</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Calculated Facility Breach ETA</td>
+                            <td class="value-val" style="color:var(--accent-orange); font-weight:800;" id="threatEta">18
+                                Seconds Remaining</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Critical Asset Target Anchor</td>
+                            <td class="value-val">Fuel Storage Yard Matrix Terminal</td>
+                        </tr>
+                        <tr>
+                            <td class="label-key">Autonomous System Directive</td>
+                            <td class="value-val" style="color:var(--accent-blue);">Monitor and Escalate Control Array
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel-module-container" style="margin-top:0; margin-bottom:6px;">
+                <div class="panel-module-header">
+                    <h2>Operational Mitigation Console Controls</h2>
+                </div>
+                <div class="panel-module-body" style="padding-top:8px; padding-bottom:8px;">
+                    <div class="mitigation-button-matrix">
+                        <button class="console-trigger-btn"
+                            onclick="executeSystemCountermeasureDirective('TRACK_LOCK')">Lock Track</button>
+                        <button class="console-trigger-btn"
+                            onclick="executeSystemCountermeasureDirective('IDENTIFY_OPTICS')">Identify</button>
+                        <button class="console-trigger-btn armed-state"
+                            onclick="executeSystemCountermeasureDirective('RF_JAM_ENGAGED')">RF Jam Array</button>
+                        <button class="console-trigger-btn armed-state"
+                            onclick="executeSystemCountermeasureDirective('GPS_SPOOF_ENGAGED')">GPS Jam Array</button>
+                        <button class="console-trigger-btn armed-state"
+                            onclick="executeSystemCountermeasureDirective('SPOOF_CONTROL')">Spoof Signal</button>
+                        <button class="console-trigger-btn armed-state"
+                            onclick="executeSystemCountermeasureDirective('TAKEOVER_LINK')">Takeover Link</button>
+                        <button class="console-trigger-btn"
+                            onclick="executeSystemCountermeasureDirective('FORCE_HOME')">Return Home</button>
+                        <button class="console-trigger-btn"
+                            onclick="executeSystemCountermeasureDirective('FORCE_LAND')">Force Landing</button>
+                        <button class="console-trigger-btn"
+                            onclick="executeSystemCountermeasureDirective('EMERGENCY_STOP')">E-STOP Array</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div
+        style="display:grid; grid-template-columns: 240px 480px 1fr 400px; height:135px; border-top:1px solid var(--border-color); background:var(--bg-card); box-shadow:var(--shadow-premium);">
+
+        <div style="border-right:1px solid var(--border-color); padding:10px; overflow-y:auto;">
+            <h4 style="font-size:7.5pt; text-transform:uppercase; margin-bottom:6px; color:var(--text-secondary);">
+                Incident Log Timeline</h4>
+            <div class="timeline-wrapper" id="timelineStreamWidgetMount">
+                <div class="timeline-event-card crit">
+                    <div class="timeline-meta-clock">18:15:32</div>Target Breach Confirmed
+                </div>
+                <div class="timeline-event-card">
+                    <div class="timeline-meta-clock">18:15:20</div>Optics Matrix Verification Active
+                </div>
+                <div class="timeline-event-card">
+                    <div class="timeline-meta-clock">18:14:55</div>Radar Surveillance Track Acquired
+                </div>
+            </div>
+        </div>
+
+        <div
+            style="border-right:1px solid var(--border-color); padding:8px; display:flex; gap:8px; align-items:center;">
+            <div style="width:50%; height:100%; position:relative;"><canvas id="chartTrendCanvasAnalytics"></canvas>
+            </div>
+            <div style="width:50%; height:100%; position:relative;"><canvas
+                    id="chartDistributionCanvasAnalytics"></canvas></div>
+        </div>
+
+        <div style="border-right:1px solid var(--border-color); padding:8px; overflow-y:auto;">
+            <table class="active-target-table" id="liveTargetTrackingMatrixGrid">
+                <thead>
+                    <tr>
+                        <th>Track ID</th>
+                        <th>Class Type</th>
+                        <th>Threat</th>
+                        <th>Altitude</th>
+                        <th>Velocity</th>
+                        <th>Range Base</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="threat-high">
+                        <td>UAV-0001</td>
+                        <td>DJI Mavic 3</td>
+                        <td>HIGH (91)</td>
+                        <td>122m</td>
+                        <td>14.6 m/s</td>
+                        <td>512m</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div style="padding:8px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div class="system-runtime-terminal" id="systemRuntimeTerminalLogger">
+                <div>[18:17:00] -- Tactical Initialization Sequence Verification Terminated. All Matrix Links Active.
+                </div>
+                <div>[18:17:01] -- Sensor Fusion Core: Listening on interfaces...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global Variable Struct Map Configurations
+        let leafletMapInstance = null;
+        let radarSweepRingLayerElement = null;
+        let sensorAnalyticsTrendChartInstance = null;
+        let targetDistributionChartInstance = null;
+        let globalScenarioSimulationTickCount = 0;
+
+        // Mock State Variables Matching Architecture Data Schemas
+        let tacticalSimulationCoreState = {
+            targetDroneXOffset: 13.082450,
+            targetDroneYOffset: 80.272310,
+            radarUnitDetectionRange: 512,
+            targetTrackerVelocity: 14.6,
+            radarAzimuthPointer: 134.5,
+            targetTrackerAltitude: 122,
+            currentSimulationSystemConfidence: 98.2,
+            incidentBreachRemainingEta: 18,
+            baseCountermeasureActiveState: false
+        };
+
+        // Standard Geospatial Coordinates Setup Base Context - Pointed to Chennai Facility Location
+        const facilityCenterGisLat = 13.0827;
+        const facilityCenterGisLon = 80.2707;
+        let geospatialMapLayerMarkersArray = [];
+
+        // Primary Structural Engine Hook Initialization Entry point
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeGeospatialLeafletMapArena();
+            initializeSystemPerformanceChartArrays();
+            initializeProceduralApertureVideoStreams();
+
+            // Spin up real-time hardware tracking log interval threads
+            setInterval(executeDynamicScenarioSimulationTick, 1000);
+            setInterval(updateSystemHardwareClockElements, 1000);
+
+            // Push initial notifications to sliding stack frame
+            triggerSlidingToastAlertNotification("TACTICAL WARNING: Unauthorized Airspace Penetration Detected Area Delta", "CRITICAL");
+        });
+
+        // Initialize Geospatial GIS Arena Using Leaflet Canvas Structures
+        function initializeGeospatialLeafletMapArena() {
+            leafletMapInstance = L.map('tacticalLeafletMapArena', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([facilityCenterGisLat, facilityCenterGisLon], 15);
+
+            // High Contrast Tactical Vector Layer Map Primitives
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 20
+            }).addTo(leafletMapInstance);
+
+            // Draw Standard Secure Perimeter No-Fly Boundary Vectors
+            L.circle([facilityCenterGisLat, facilityCenterGisLon], {
+                radius: 400, color: '#EF4444', weight: 1.5, fillColor: '#EF4444', fillOpacity: 0.05
+            }).addTo(leafletMapInstance);
+
+            L.circle([facilityCenterGisLat, facilityCenterGisLon], {
+                radius: 150, color: '#22C55E', weight: 1.2, fillColor: '#22C55E', fillOpacity: 0.02
+            }).addTo(leafletMapInstance);
+
+            // Draw Central Command Post Base Icon Elements Markers
+            const commandCenterIconElement = L.divIcon({
+                className: 'leaflet-command-base-icon',
+                html: `<div style="background:#2EA3FF; width:12px; height:12px; border-radius:2px; border:2px solid #FFF; box-shadow:0 0 10px #2EA3FF;"></div>`
+            });
+            L.marker([facilityCenterGisLat, facilityCenterGisLon], { icon: commandCenterIconElement }).addTo(leafletMapInstance);
+
+            // Setup Animated Dynamic Radar Arc Boundaries Layers
+            radarSweepRingLayerElement = L.circle([facilityCenterGisLat, facilityCenterGisLon], {
+                radius: 600, color: '#2EA3FF', weight: 1, fill: false, opacity: 0.3
+            }).addTo(leafletMapInstance);
+        }
+
+        // Initialize Internal System Analytical Chart Matrices Profiles
+        function initializeSystemPerformanceChartArrays() {
+            const contextTrendElement = document.getElementById('chartTrendCanvasAnalytics').getContext('2d');
+            sensorAnalyticsTrendChartInstance = new Chart(contextTrendElement, {
+                type: 'line',
+                data: {
+                    labels: ['10m', '8m', '6m', '4m', '2m', 'Now'],
+                    datasets: [{
+                        label: 'Interceptions Track Timeline',
+                        data: [4, 7, 12, 18, 26, 34],
+                        borderColor: '#2EA3FF', backgroundColor: 'rgba(46,163,255,0.05)', borderWidth: 1.5, pointRadius: 1, fill: true
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { display: false }, y: { display: false } }
+                }
+            });
+
+            const contextDistributionElement = document.getElementById('chartDistributionCanvasAnalytics').getContext('2d');
+            targetDistributionChartInstance = new Chart(contextDistributionElement, {
+                type: 'bar',
+                data: {
+                    labels: ['RADAR', 'RF', 'OPTICAL', 'IR', 'ACOUSTIC'],
+                    datasets: [{
+                        data: [96, 98, 99, 95, 91],
+                        backgroundColor: ['#2EA3FF', '#A855F7', '#22C55E', '#F59E0B', '#EF4444'], borderThickness: 1
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { display: false }, y: { display: false } }
+                }
+            });
+        }
+
+        // Procedural Mathematical Animation Render Engine for System Viewports (EO/IR)
+        function initializeProceduralApertureVideoStreams() {
+            const eoStreamCanvasElement = document.getElementById('eoViewportStreamCanvas');
+            const irStreamCanvasElement = document.getElementById('irViewportStreamCanvas');
+
+            function renderVideoFrameTracks() {
+                if (eoStreamCanvasElement && eoStreamCanvasElement.clientWidth > 0) {
+                    eoStreamCanvasElement.width = eoStreamCanvasElement.clientWidth;
+                    eoStreamCanvasElement.height = eoStreamCanvasElement.clientHeight;
+                    const ctx = eoStreamCanvasElement.getContext('2d');
+                    ctx.clearRect(0, 0, eoStreamCanvasElement.width, eoStreamCanvasElement.height);
+
+                    // Render artificial tactical noise vectors matching defense streams
+                    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                    for (let i = 0; i < 40; i++) {
+                        ctx.fillRect(Math.random() * eoStreamCanvasElement.width, Math.random() * eoStreamCanvasElement.height, 2, 2);
+                    }
+
+                    // Target Bounding Box Geometry Overlay
+                    ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 1.5;
+                    const oscX = (eoStreamCanvasElement.width / 2) + Math.sin(globalScenarioSimulationTickCount / 2) * 8;
+                    const oscY = (eoStreamCanvasElement.height / 2) + Math.cos(globalScenarioSimulationTickCount / 3) * 4;
+                    ctx.strokeRect(oscX - 25, oscY - 20, 50, 40);
+                    ctx.fillStyle = '#EF4444'; ctx.font = '7pt monospace';
+                    ctx.fillText("CLASSIFIED: MAVIC_3", oscX - 25, oscY - 24);
+                }
+
+                if (irStreamCanvasElement && irStreamCanvasElement.clientWidth > 0) {
+                    irStreamCanvasElement.width = irStreamCanvasElement.clientWidth;
+                    irStreamCanvasElement.height = irStreamCanvasElement.clientHeight;
+                    const ctx = irStreamCanvasElement.getContext('2d');
+
+                    // Fill infrared heat background profiles gradient spectrum
+                    let irGradient = ctx.createRadialGradient(irStreamCanvasElement.width / 2, irStreamCanvasElement.height / 2, 10, irStreamCanvasElement.width / 2, irStreamCanvasElement.height / 2, 80);
+                    irGradient.addColorStop(0, '#EA580C'); irGradient.addColorStop(0.4, '#7C2D12'); irGradient.addColorStop(1, '#1C1917');
+                    ctx.fillStyle = irGradient; ctx.fillRect(0, 0, irStreamCanvasElement.width, irStreamCanvasElement.height);
+
+                    // Thermal Track Indicator Bounding box
+                    ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 1;
+                    const oscX = (irStreamCanvasElement.width / 2) + Math.sin(globalScenarioSimulationTickCount / 2) * 8;
+                    const oscY = (irStreamCanvasElement.height / 2) + Math.cos(globalScenarioSimulationTickCount / 3) * 4;
+                    ctx.strokeRect(oscX - 20, oscY - 15, 40, 30);
+                }
+                requestAnimationFrame(renderVideoFrameTracks);
+            }
+            requestAnimationFrame(renderVideoFrameTracks);
+        }
+
+        // Primary Automated Demo Mode Scenario Simulation Engine Lifecycle Loop
+        function executeDynamicScenarioSimulationTick() {
+            // Verify simulation lock parameters
+            if (!document.getElementById('demoSimulationModeToggle').checked) return;
+
+            globalScenarioSimulationTickCount++;
+
+            // Programmatically update threat tracking coordinates vectors
+            tacticalSimulationCoreState.targetDroneXOffset -= 0.00004;
+            tacticalSimulationCoreState.targetDroneYOffset -= 0.00003;
+            tacticalSimulationCoreState.radarUnitDetectionRange -= 3;
+            tacticalSimulationCoreState.radarAzimuthPointer = (tacticalSimulationCoreState.radarAzimuthPointer + 0.2) % 360;
+            tacticalSimulationCoreState.targetTrackerVelocity = +(tacticalSimulationCoreState.targetTrackerVelocity + (Math.random() - 0.5) * 0.2).toFixed(1);
+            tacticalSimulationCoreState.targetTrackerAltitude = +(tacticalSimulationCoreState.targetTrackerAltitude + (Math.random() - 0.5) * 0.4).toFixed(1);
+
+            if (tacticalSimulationCoreState.incidentBreachRemainingEta > 1) {
+                tacticalSimulationCoreState.incidentBreachRemainingEta--;
+            }
+
+            // Sync structural UI metrics fields elements text
+            document.getElementById('radRange').innerText = `${tacticalSimulationCoreState.radarUnitDetectionRange} meters`;
+            document.getElementById('radAzimuth').innerText = `${tacticalSimulationCoreState.radarAzimuthPointer.toFixed(1)}°`;
+            document.getElementById('radAlt').innerText = `${Math.round(tacticalSimulationCoreState.targetTrackerAltitude)} meters`;
+            document.getElementById('radSpeed').innerText = `${tacticalSimulationCoreState.targetTrackerVelocity} m/s`;
+            document.getElementById('trackAlt').innerText = `${Math.round(tacticalSimulationCoreState.targetTrackerAltitude)}m`;
+            document.getElementById('trackSpeed').innerText = `${tacticalSimulationCoreState.targetTrackerVelocity} m/s`;
+            document.getElementById('threatEta').innerText = `${tacticalSimulationCoreState.incidentBreachRemainingEta} Seconds Remaining`;
+            document.getElementById('kpiThreatScore').innerText = tacticalSimulationCoreState.baseCountermeasureActiveState ? "42" : "91";
+
+            // Fluctuate system vitals data logs
+            document.getElementById('healthCpu').innerText = `${Math.floor(20 + Math.random() * 8)}%`;
+            document.getElementById('healthGpu').innerText = `${Math.floor(55 + Math.random() * 12)}%`;
+
+            // Draw dynamic animated geospatial elements on the map canvas
+            updateGeospatialTargetTracksOnMap();
+
+            // Append live sequential stream log block instances to terminal console widget
+            if (globalScenarioSimulationTickCount % 3 === 0) {
+                appendStreamLogToRuntimeTerminal(`Sensor Fusion Layer updated Track Vector UAV-0001: Range=${tacticalSimulationCoreState.radarUnitDetectionRange}m, Alt=${Math.round(tacticalSimulationCoreState.targetTrackerAltitude)}m`);
+            }
+        }
+
+        // Update Geospatial Target Tracks On Active Map Canvas Layers
+        function updateGeospatialTargetTracksOnMap() {
+            if (!leafletMapInstance) return;
+
+            // Purge historical marker arrays to prevent leakage
+            geospatialMapLayerMarkersArray.forEach(m => leafletMapInstance.removeLayer(m));
+            geospatialMapLayerMarkersArray = [];
+
+            // Draw Drone Position Node
+            const droneMarkerIconStructure = L.divIcon({
+                className: 'leaflet-drone-marker',
+                html: `<div class="drone-marker-pulse-core" style="${tacticalSimulationCoreState.baseCountermeasureActiveState ? 'background:#F59E0B; box-shadow:0 0 10px #F59E0B;' : ''}"></div>`
+            });
+
+            const droneLiveMarkerNode = L.marker([tacticalSimulationCoreState.targetDroneXOffset, tacticalSimulationCoreState.targetDroneYOffset], { icon: droneMarkerIconStructure }).addTo(leafletMapInstance);
+            geospatialMapLayerMarkersArray.push(droneLiveMarkerNode);
+
+            // Draw dynamic predicted trajectory intercept paths vectors
+            const predictedTrajectoryVectorPath = L.polyline([
+                [tacticalSimulationCoreState.targetDroneXOffset, tacticalSimulationCoreState.targetDroneYOffset],
+                [facilityCenterGisLat, facilityCenterGisLon]
+            ], { color: tacticalSimulationCoreState.baseCountermeasureActiveState ? '#F59E0B' : '#EF4444', weight: 1, dashArray: '4,4' }).addTo(leafletMapInstance);
+            geospatialMapLayerMarkersArray.push(predictedTrajectoryVectorPath);
+
+            // Dynamically scale radar sweeps configuration rules
+            if (radarSweepRingLayerElement) {
+                const updatedRadius = 400 + Math.sin(globalScenarioSimulationTickCount) * 150;
+                radarSweepRingLayerElement.setRadius(updatedRadius);
+            }
+        }
+
+        // Append Operational Logs to Transactional UI Terminal Console
+        function appendStreamLogToRuntimeTerminal(messageText) {
+            const loggerBoxMount = document.getElementById('systemRuntimeTerminalLogger');
+            if (!loggerBoxMount) return;
+
+            const timeStampPrefix = new Date().toISOString().slice(11, 19);
+            const lineLogNode = document.createElement('div');
+            lineLogNode.innerText = `[${timeStampPrefix}] -- ${messageText}`;
+            loggerBoxMount.appendChild(lineLogNode);
+            loggerBoxMount.scrollTop = loggerBoxMount.scrollHeight;
+        }
+
+        // Spawn Floating Notification Alert Inside Screen Pipeline Stack
+        function triggerSlidingToastAlertNotification(alertStringMessage, severityLevelToken = "INFO") {
+            const mountPointContainer = document.getElementById('notificationCenterMount');
+            if (!mountPointContainer) return;
+
+            const notificationToastNode = document.createElement('div');
+            notificationToastNode.className = 'toast-notification-card';
+            if (severityLevelToken === "CRITICAL") {
+                notificationToastNode.style.borderColor = 'var(--accent-danger)';
+                notificationToastNode.style.borderLeftColor = 'var(--accent-danger)';
+            }
+
+            notificationToastNode.innerHTML = `
+                <div style="font-size:7.5pt; font-weight:800; font-family:var(--font-mono); color:var(--accent-danger); margin-bottom:2px;">🚨 AIRSPACE INCIDENT RESPONSE ALERT</div>
+                <div style="font-size:8pt; font-weight:500; color:var(--text-primary);">${alertStringMessage}</div>
+            `;
+
+            mountPointContainer.appendChild(notificationToastNode);
+            setTimeout(() => { notificationToastNode.remove(); }, 5000);
+        }
+
+        // Execute Command & Control Mitigation Actions Request Matrix
+        function executeSystemCountermeasureDirective(countermeasureTokenKey) {
+            appendStreamLogToRuntimeTerminal(`CRITICAL: Operator initiated hardware countermeasure directive command: [${countermeasureTokenKey}]`);
+            triggerSlidingToastAlertNotification(`Countermeasure Matrix Transmission Executed: RF Array State Modulated to ${countermeasureTokenKey}`, "INFO");
+
+            if (countermeasureTokenKey === 'RF_JAM_ENGAGED' || countermeasureTokenKey === 'GPS_SPOOF_ENGAGED') {
+                tacticalSimulationCoreState.baseCountermeasureActiveState = true;
+                document.getElementById('globalThreatBadge').className = "status-pill";
+                document.getElementById('globalThreatBadge').style.background = "rgba(245,158,11,0.1)";
+                document.getElementById('globalThreatBadge').style.borderColor = "var(--accent-orange)";
+                document.getElementById('globalThreatBadge').style.color = "var(--accent-orange)";
+                document.getElementById('globalThreatBadge').innerText = "THREAT MANAGEMENT MAP: COUNTERMEASURE ACTIVE";
+
+                document.getElementById('dtimMitigate').className = "dtim-step-node mitigate active";
+                document.getElementById('threatIntent').innerText = "Signal Disruption Array Processing Action Matrix Engaged";
+                document.getElementById('threatIntent').style.color = "var(--accent-orange)";
+            }
+        }
+
+        // Update Operational System Standard UTC/Local Framework Clocks
+        function updateSystemHardwareClockElements() {
+            const dateObj = new Date();
+            const clockString = dateObj.toISOString().slice(11, 19) + " UTC";
+            const dateString = dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+
+            document.getElementById('headerClockLive').innerText = clockString;
+            document.getElementById('headerDateLive').innerText = dateString;
+        }
+
+        // Dynamic State Adjustments for Simulation Switches
+        function handleDemoSimulationStateSwitch(elementPointer) {
+            if (elementPointer.checked) {
+                appendStreamLogToRuntimeTerminal("System state simulation scenario processing array locked active.");
+            } else {
+                appendStreamLogToRuntimeTerminal("System state simulation deactivated. Monitoring baseline live tracking interface layers.");
+            }
+        }
+
+        // Optical Theme Framework Toggle Matrix Handler
+        function toggleOpticalThemeFramework() {
+            const interfaceCurrentTheme = document.body.getAttribute('data-theme');
+            if (interfaceCurrentTheme === 'light') {
+                document.body.removeAttribute('data-theme');
+                appendStreamLogToRuntimeTerminal("UI Visual Engine mapped to Dark Mode Tactical Workspace configuration profile.");
+            } else {
+                document.body.setAttribute('data-theme', 'light');
+                appendStreamLogToRuntimeTerminal("UI Visual Engine mapped to Light Mode Daylight Workspace configuration profile.");
+            }
+        }
+
+        // Fullscreen Interface Manager
+        function triggerSystemFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    appendStreamLogToRuntimeTerminal(`Error rendering fullscreen viewport pipeline layers: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+
+</html>

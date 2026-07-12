@@ -1,0 +1,4 @@
+
+@keyframes sweep{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.targetBox{animation:pulse 1s infinite}

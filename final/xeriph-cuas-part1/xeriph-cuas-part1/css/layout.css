@@ -1,0 +1,1 @@
+main{display:grid;grid-template-columns:280px 1fr 360px;height:calc(100vh - 64px)}aside,#workspace{padding:16px;border:1px solid #24354c}

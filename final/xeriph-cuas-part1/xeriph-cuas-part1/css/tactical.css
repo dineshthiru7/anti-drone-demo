@@ -1,0 +1,10 @@
+
+.mapContainer{position:relative;height:70vh;background:#08131f;overflow:hidden}
+#radarCanvas{width:100%;height:100%;display:block}
+.hud{position:absolute;top:20px;left:20px;display:flex;gap:10px}
+.hud-box{background:rgba(0,0,0,.5);padding:12px;border-radius:10px;color:#fff}
+.geoFence{position:absolute;left:50%;top:50%;width:320px;height:320px;transform:translate(-50%,-50%);border:3px dashed red;border-radius:50%}
+.cameraPanel{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:15px}
+.cameraCard{background:#111d31;border-radius:12px;overflow:hidden}
+.cameraView{height:240px;background:#222;position:relative}
+.targetBox{position:absolute;left:40%;top:30%;width:120px;height:90px;border:3px solid #00ff88}

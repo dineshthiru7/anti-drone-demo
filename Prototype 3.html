@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Sensor Anti-Drone C2 & C-UAS Platform</title>
+    <!-- Inter Font for Clean Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-main: #060814;
+            --bg-panel: #0d1226;
+            --bg-card: #141b38;
+            --bg-card-hover: #1c254e;
+            --border: #222f5a;
+            --border-glow: #2f4380;
+            
+            --text-muted: #64748b;
+            --text-secondary: #94a3b8;
+            --text-primary: #f8fafc;
+            
+            --accent-cyan: #06b6d4;
+            --accent-blue: #3b82f6;
+            --accent-purple: #a855f7;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --accent-green: #10b981;
+            
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- GLOBAL TOP NAVIGATION HEADER --- */
+        header {
+            background: linear-gradient(180deg, var(--bg-panel) 0%, rgba(13,18,38,0.8) 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            height: 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(12px);
+            z-index: 100;
+        }
+
+        .brand-zone {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .brand-logo {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            border-radius: 6px;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 12pt;
+        }
+
+        .brand-text h1 {
+            font-size: 13pt;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #fff, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text p {
+            font-size: 8pt;
+            font-family: var(--font-mono);
+            color: var(--accent-cyan);
+        }
+
+        .system-status-ribbon {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-mono);
+            font-size: 8.5pt;
+        }
+
+        .indicator-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green);
+        }
+
+        .indicator-dot.pulsing {
+            animation: pulse-glow 1.5s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: scale(0.9); opacity: 0.4; box-shadow: 0 0 4px var(--accent-red); background-color: #b91c1c; }
+            100% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 12px var(--accent-red); background-color: var(--accent-red); }
+        }
+
+        /* --- CENTRAL TACTICAL LAYOUT GRID --- */
+        .c2-workspace {
+            display: grid;
+            grid-template-columns: 420px 1fr 440px;
+            height: calc(100vh - 70px);
+            padding: 16px;
+            gap: 16px;
+            width: 100%;
+        }
+
+        .column-pane {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* --- RICH WORKSPACE PANELS --- */
+        .panel-container {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+            transition: border-color 0.3s;
+        }
+
+        .panel-container:hover {
+            border-color: var(--border-glow);
+        }
+
+        .panel-header {
+            padding: 14px 20px;
+            background: linear-gradient(90deg, rgba(20,27,56,0.4) 0%, transparent 100%);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-header h2 {
+            font-size: 9.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.75px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-header h2::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 14px;
+            background-color: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .panel-header.threat h2::before { background-color: var(--accent-red); }
+        .panel-header.mitigate h2::before { background-color: var(--accent-purple); }
+
+        .panel-body {
+            flex-grow: 1;
+            padding: 16px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* --- SPECIALIZED WIDGETS --- */
+        /* Video Container & Playback Controls */
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            background-color: #02040a;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .video-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .playback-controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(0deg, rgba(2,4,10,0.95) 0%, rgba(2,4,10,0) 100%);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .scrub-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .scrub-progress {
+            width: 64%;
+            height: 100%;
+            background-color: var(--accent-cyan);
+            border-radius: 2px;
+        }
+
+        .control-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 9pt;
+            cursor: pointer;
+            font-family: var(--font-mono);
+        }
+
+        .icon-btn:hover { color: #fff; }
+
+        /* Rich Track List Component Table */
+        .track-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 8.5pt;
+        }
+
+        .track-table th {
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .track-table td {
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(34, 47, 90, 0.4);
+            font-family: var(--font-mono);
+        }
+
+        .badge-danger {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 7.5pt;
+            font-weight: 600;
+        }
+
+        /* GIS Map Frame */
+        .gis-map-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background-color: #040714;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .gis-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Event Timeline Stack */
+        .timeline-stream {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            position: relative;
+        }
+
+        .timeline-item {
+            display: flex;
+            gap: 14px;
+            position: relative;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 55px;
+            top: 20px;
+            bottom: -20px;
+            width: 1px;
+            background-color: var(--border);
+        }
+
+        .timeline-item:last-child::before { display: none; }
+
+        .time-stamp {
+            font-family: var(--font-mono);
+            font-size: 8pt;
+            color: var(--text-muted);
+            width: 45px;
+            padding-top: 2px;
+        }
+
+        .timeline-marker {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: var(--bg-card);
+            border: 2px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        .timeline-marker.active-alert {
+            border-color: var(--accent-red);
+            background-color: rgba(239, 68, 68, 0.2);
+        }
+
+        .timeline-content {
+            flex-grow: 1;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 14px;
+        }
+
+        .timeline-content h4 {
+            font-size: 8.5pt;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .timeline-content p {
+            font-size: 8pt;
+            color: var(--text-secondary);
+        }
+
+        /* Action/Countermeasure Framework Control Panel */
+        .grid-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .action-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .action-card:hover {
+            background-color: var(--bg-card-hover);
+            border-color: var(--border-glow);
+        }
+
+        .action-card h5 {
+            font-size: 8.5pt;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .action-card p {
+            font-size: 7.5pt;
+            color: var(--text-muted);
+        }
+
+        .action-card.active {
+            border-color: var(--accent-purple);
+            background: linear-gradient(135deg, rgba(168,85,247,0.05) 0%, rgba(20,27,56,0.4) 100%);
+        }
+
+        /* Logging and Audit Component Trail Text area */
+        .audit-logger-box {
+            background-color: #03050d;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 7.5pt;
+            padding: 12px;
+            height: 140px;
+            overflow-y: auto;
+            color: #a5b4fc;
+            line-height: 1.5;
+        }
+
+        .audit-line { margin-bottom: 4px; display: flex; gap: 8px; }
+        .audit-line .time { color: var(--text-muted); }
+        .audit-line .tag { color: var(--accent-cyan); font-weight: bold; }
+        .audit-line .success { color: var(--accent-green); }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--border-glow); }
+
+    </style>
+</head>
+<body>
+
+    <!-- TOP HEADER MODULE (Global Alerts & Navigation) -->
+    <header>
+        <div class="brand-zone">
+            <div class="brand-logo">⚔️</div>
+            <div class="brand-text">
+                <h1>Xeriph Integrated Anti-Drone Platform</h1>
+                <p>C2 OPERATIONAL ENGINE // VERSION 1.2.0</p>
+            </div>
+        </div>
+        <div class="system-status-ribbon">
+            <div class="status-item">
+                <span class="indicator-dot pulsing"></span>
+                <span style="color: var(--accent-red); font-weight: 700;">ALARM STATE: ACTIVE CRITICAL THREAT</span>
+            </div>
+            <div class="status-item">
+                <span class="indicator-dot"></span>
+                <span>RADAR INTERFACE: LINKED</span>
+            </div>
+            <div class="status-item">
+                <span class="indicator-dot"></span>
+                <span>OPTICAL CAMERA MATRIX: 30 FPS ONLINE</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CENTRAL THREE-COLUMN C2 WORKSPACE -->
+    <div class="c2-workspace">
+
+        <!-- COLUMN 1: LEFT PANEL DECK (LIVE VIDEO PANEL, PLAYBACK, TRACK LIST) -->
+        <div class="column-pane">
+            
+            <!-- 6A. LIVE VIDEO PANEL & PLAYBACK DECK -->
+            <div class="panel-container" style="flex-grow: 0;">
+                <div class="panel-header">
+                    <h2>6. Live Video Panel (Sky-Observation Feed)</h2>
+                    <span style="font-family: var(--font-mono); font-size: 7.5pt; color: var(--accent-cyan);">CH-01_RAW</span>
+                </div>
+                <div class="panel-body">
+                    <div class="video-wrapper">
+                        <canvas id="liveVideoCanvas" class="video-canvas"></canvas>
+                        
+                        <!-- PLAYBACK INTEGRATION -->
+                        <div class="playback-controls">
+                            <div class="scrub-bar">
+                                <div class="scrub-progress"></div>
+                            </div>
+                            <div class="control-buttons">
+                                <div class="btn-group">
+                                    <button class="icon-btn">◀◀</button>
+                                    <button class="icon-btn" style="color: var(--accent-cyan);">■ PAUSE LIVE</button>
+                                    <button class="icon-btn">▶</button>
+                                </div>
+                                <span style="font-family: var(--font-mono); font-size: 7.5pt; color: var(--text-muted);">BUFFER: 100% (HISTORICAL AUDIT AVAIL.)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6B. DYNAMIC TRACK LIST -->
+            <div class="panel-container" style="flex-grow: 1;">
+                <div class="panel-header threat">
+                    <h2>6. Target Track List</h2>
+                    <span style="font-family: var(--font-mono); font-size: 7.5pt; color: var(--accent-red);">1 ACTIVE TARGET DETECTED</span>
+                </div>
+                <div class="panel-body">
+                    <table class="track-table">
+                        <thead>
+                            <tr>
+                                <th>Target ID</th>
+                                <th>Type Class</th>
+                                <th>Altitude</th>
+                                <th>Velocity</th>
+                                <th>Threat Level</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="color: #fff; font-weight: bold;">UAV-007</td>
+                                <td>Quadcopter (Mavic)</td>
+                                <td id="trackAlt">32.4 m</td>
+                                <td id="trackSpeed">14.8 m/s</td>
+                                <td><span class="badge-danger">CRITICAL</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- COLUMN 2: CENTER PANEL DECK (TACTICAL GIS GRID MAP MAP OVERLAY) -->
+        <div class="column-pane">
+            
+            <!-- 6C. GIS TACTICAL PLANAR OVERLAY -->
+            <div class="panel-container" style="height: 100%;">
+                <div class="panel-header">
+                    <h2>6. Live Geospatial GIS Grid Map Engine</h2>
+                    <span style="font-family: var(--font-mono); font-size: 7.5pt; color: var(--text-muted);">COORD BASE: 12.9814° N, 80.2464° E</span>
+                </div>
+                <div class="panel-body" style="padding: 10px;">
+                    <div class="gis-map-container">
+                        <canvas id="gisTacticalCanvas" class="gis-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- COLUMN 3: RIGHT PANEL DECK (MITIGATION, ALERTS, AUDIT TRAILS) -->
+        <div class="column-pane">
+            
+            <!-- 7A. ALERTS & MITIGATION PERSISTENCE INTERFACE -->
+            <div class="panel-container" style="flex-grow: 0;">
+                <div class="panel-header mitigate">
+                    <h2>7. Mitigation &amp; Alarm Integration Framework</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="grid-actions">
+                        <div class="action-card active">
+                            <h5>Alert Generation</h5>
+                            <p>Pushing downstream alerts to enterprise clients via Webhooks.</p>
+                        </div>
+                        <div class="action-card active">
+                            <h5>Alarm Integration</h5>
+                            <p>Acoustic sirens and localized facility strobes activated.</p>
+                        </div>
+                        <div class="action-card active">
+                            <h5>Escalation State</h5>
+                            <p>Level-2 Incident Handlers notified over secure relays.</p>
+                        </div>
+                        <div class="action-card">
+                            <h5>Countermeasure (Opt.)</h5>
+                            <p>SDR RF Disruptor Array Standby Configuration.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6D & 7B. SYSTEM EVENT TIMELINE -->
+            <div class="panel-container" style="flex-grow: 1;">
+                <div class="panel-header">
+                    <h2>6 &amp; 7. Live Unified Event Timeline</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="timeline-stream">
+                        <div class="timeline-item">
+                            <div class="time-stamp">17:41:02</div>
+                            <div class="timeline-marker active-alert">🚨</div>
+                            <div class="timeline-content">
+                                <h4>Step 7: Automated Threat Escalation Triggered</h4>
+                                <p>Airspace boundary breach verified. Executed automated SMS & SMTP messaging notifications system parameters.</p>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="time-stamp">17:40:58</div>
+                            <div class="timeline-marker">🛡️</div>
+                            <div class="timeline-content">
+                                <h4>Step 7: Alarm Matrix Engaged</h4>
+                                <p>System executed peripheral relays engaging local high-decibel acoustic alert arrays.</p>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="time-stamp">17:40:55</div>
+                            <div class="timeline-marker">📡</div>
+                            <div class="timeline-content">
+                                <h4>Step 6: Threat Identified &amp; Logged</h4>
+                                <p>Sensor Fusion Layer locked Target ID UAV-007 tracking trajectory metrics via single-lens focal calculations.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6E & 7C. RUNTIME AUDIT TRAIL LOG PERSISTENCE -->
+            <div class="panel-container" style="flex-grow: 0;">
+                <div class="panel-header">
+                    <h2>6 &amp; 7. Transactional Logging &amp; Audit Trail</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="audit-logger-box" id="auditTerminal">
+                        <!-- Dynamic lines will drop here -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- MAIN INTERACTION INTERFACE SIMULATOR LOGIC -->
+    <script>
+        const videoCanvas = document.getElementById('liveVideoCanvas');
+        const videoCtx = videoCanvas.getContext('2d');
+        const gisCanvas = document.getElementById('gisTacticalCanvas');
+        const gisCtx = gisCanvas.getContext('2d');
+        const auditTerminal = document.getElementById('auditTerminal');
+
+        // Internal State Variables
+        let simFrame = 0;
+        let droneX = 120;
+        let droneY = 80;
+        let dx = 0.8;
+        let dy = 0.5;
+
+        function adaptUISizes() {
+            videoCanvas.width = videoCanvas.parentElement.clientWidth;
+            videoCanvas.height = videoCanvas.parentElement.clientHeight;
+            gisCanvas.width = gisCanvas.parentElement.clientWidth;
+            gisCanvas.height = gisCanvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', adaptUISizes);
+        adaptUISizes();
+
+        // Push line to the transactional Audit Trail widget
+        function appendAuditLog(message, category = "INFO") {
+            const timeStr = new Date().toISOString().slice(11, 19);
+            const logLine = document.createElement('div');
+            logLine.className = 'audit-line';
+            
+            let statusClass = "";
+            if (category === "SUCCESS") statusClass = "class='success'";
+            
+            logLine.innerHTML = `<span class="time">[${timeStr}]</span> <span class="tag">${category}</span> <span ${statusClass}>${message}</span>`;
+            auditTerminal.appendChild(logLine);
+            auditTerminal.scrollTop = auditTerminal.scrollHeight;
+        }
+
+        // Initialize Base Logs
+        appendAuditLog("Step 6: C2 Dashboard Operational Interface Initialized.", "SYSTEM");
+        appendAuditLog("Step 7: Threat mitigation persistence tables verified online.", "DATABASE");
+        appendAuditLog("PostgreSQL Audit Trail engine initialized successfully.", "SUCCESS");
+
+        // Primary Simulation Animation Loop Engine Thread
+        function executeTacticalTick() {
+            simFrame++;
+
+            // Mutating Physics
+            droneX += dx;
+            droneY += dy;
+
+            if(droneX > videoCanvas.width - 60 || droneX < 60) dx *= -1;
+            if(droneY > videoCanvas.height - 40 || droneY < 40) dy *= -1;
+
+            // Compute Fake Changing Metrics for UI
+            const liveCalculatedAlt = (32.4 + Math.sin(simFrame / 15) * 0.3).toFixed(1);
+            const liveCalculatedSpeed = (14.8 + Math.cos(simFrame / 20) * 0.2).toFixed(1);
+            
+            document.getElementById('trackAlt').innerText = `${liveCalculatedAlt} m`;
+            document.getElementById('trackSpeed').innerText = `${liveCalculatedSpeed} m/s`;
+
+            if(simFrame % 120 === 0) {
+                appendAuditLog(`Step 7: Logged target data telemetry snapshot packet to persistent storage schema. Target ID: UAV-007, Alt: ${liveCalculatedAlt}m`, "LOGGING");
+            }
+
+            // --- DRAW 1: UPWARD OPTICAL FIELD VIEWFEED OVERLAY ---
+            videoCtx.clearRect(0, 0, videoCanvas.width, videoCanvas.height);
+            
+            // Atmospheric Grid Lines emulation background rules
+            videoCtx.strokeStyle = 'rgba(6, 182, 212, 0.04)';
+            videoCtx.lineWidth = 1;
+            for(let i=0; i<videoCanvas.width; i+=30) {
+                videoCtx.beginPath(); videoCtx.moveTo(i, 0); videoCtx.lineTo(i, videoCanvas.height); videoCtx.stroke();
+            }
+            for(let j=0; j<videoCanvas.height; j+=30) {
+                videoCtx.beginPath(); videoCtx.moveTo(0, j); videoCtx.lineTo(videoCanvas.width, j); videoCtx.stroke();
+            }
+
+            // Draw Step 6 YOLO tracking bounding box architecture
+            const boxSize = 60 + Math.sin(simFrame/10)*2;
+            videoCtx.strokeStyle = 'var(--accent-red)';
+            videoCtx.lineWidth = 2;
+            videoCtx.strokeRect(droneX - boxSize/2, droneY - boxSize/2, boxSize, boxSize);
+            
+            videoCtx.fillStyle = 'var(--accent-red)';
+            videoCtx.font = 'bold 7.5pt "JetBrains Mono"';
+            videoCtx.fillText(`TRACK ID: UAV-007 [94.2%]`, droneX - boxSize/2, droneY - boxSize/2 - 6);
+
+            // Crosshairs indicators elements inside tracking bounding core
+            videoCtx.fillStyle = '#ffffff';
+            videoCtx.beginPath(); videoCtx.arc(droneX, droneY, 3, 0, 2*Math.PI); videoCtx.fill();
+
+
+            // --- DRAW 2: GEOSPATIAL GIS GRID MAP RENDERING ---
+            gisCtx.clearRect(0, 0, gisCanvas.width, gisCanvas.height);
+            const midX = gisCanvas.width / 2;
+            const midY = gisCanvas.height / 2;
+
+            // Drawing Concentric Geofencing Defense Ring Boundaries Arrays
+            gisCtx.lineWidth = 1;
+            
+            // Outer warning limits
+            gisCtx.strokeStyle = 'rgba(245, 158, 11, 0.2)';
+            gisCtx.beginPath(); gisCtx.arc(midX, midY, 160, 0, 2*Math.PI); gisCtx.stroke();
+            
+            // Inner exclusion core limit
+            gisCtx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
+            gisCtx.beginPath(); gisCtx.arc(midX, midY, 80, 0, 2*Math.PI); gisCtx.stroke();
+
+            // Tactical Grid cross reference axes markings
+            gisCtx.strokeStyle = 'rgba(34, 47, 90, 0.3)';
+            gisCtx.beginPath(); gisCtx.moveTo(midX, 0); gisCtx.lineTo(midX, gisCanvas.height); gisCtx.stroke();
+            gisCtx.beginPath(); gisCtx.moveTo(0, midY); gisCtx.lineTo(gisCanvas.width, midY); gisCtx.stroke();
+
+            // Project flat coordinates relative to center base point offsets
+            const mappedTargetGisX = midX + (droneX - videoCanvas.width/2) * 1.2;
+            const mappedTargetGisY = midY + (droneY - videoCanvas.height/2) * 1.2;
+
+            // Target vector trail line trajectory tracking layout trace rules
+            gisCtx.strokeStyle = 'rgba(6, 182, 212, 0.4)';
+            gisCtx.lineWidth = 1.5;
+            gisCtx.setLineDash([4, 4]);
+            gisCtx.beginPath();
+            gisCtx.moveTo(midX, midY);
+            gisCtx.lineTo(mappedTargetGisX, mappedTargetGisY);
+            gisCtx.stroke();
+            gisCtx.setLineDash([]);
+
+            // Draw GIS Node target pinpoint indicator asset wrapper bubble
+            gisCtx.fillStyle = 'var(--accent-red)';
+            gisCtx.beginPath(); gisCtx.arc(mappedTargetGisX, mappedTargetGisY, 6, 0, 2*Math.PI); gisCtx.fill();
+            
+            gisCtx.strokeStyle = '#ffffff';
+            gisCtx.lineWidth = 1;
+            gisCtx.beginPath(); gisCtx.arc(mappedTargetGisX, mappedTargetGisY, 12, 0, 2*Math.PI); gisCtx.stroke();
+
+            // Label textual vectors to GIS map asset markers points context
+            gisCtx.fillStyle = varColor = varColor = '#ffffff';
+            gisCtx.font = '7pt "JetBrains Mono"';
+            gisCtx.fillText(`UAV-007 (SPD: ${liveCalculatedSpeed} m/s)`, mappedTargetGisX + 16, mappedTargetGisY + 4);
+
+            requestAnimationFrame(executeTacticalTick);
+        }
+
+        // Fire Execution Threads Loops
+        executeTacticalTick();
+    </script>
+</body>
+</html>
